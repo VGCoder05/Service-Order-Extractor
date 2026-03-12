@@ -333,61 +333,106 @@ function showPreview(data) {
 btnFetchExport.addEventListener('click', () => exportToExcel(fetchedData, 'service_order'));
 btnExtractExport.addEventListener('click', () => exportToExcel(extractedData, 'extracted_data'));
 
-function exportToExcel(data, filenamePrefix) {
+async function exportToExcel(data, filenamePrefix) {
     if (!data || data.length === 0) {
         showStatus('error', 'No data to export');
         return;
     }
 
-    const headers = [
-        'Order', 'CustomerId', 'Customer', 'Address', 'Pincode',
-        'Phone', 'Alternate Phone', 'Product', 'Machine', 'Status',
-        'Created Date', 'Appointment Date', 'Technician', 'Source',
-        'Call Priority', 'Is Call Made', 'Call Status', 'Call Details'
+    // 1. Create a new workbook and worksheet
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Service Orders');
+
+    // 2. Define columns (This also sets headers and widths automatically)
+    worksheet.columns = [
+        { header: 'Order', key: 'order', width: 15 },
+        { header: 'Customer', key: 'customer', width: 20 },
+        { header: 'Address', key: 'address', width: 30 },
+        { header: 'Pincode', key: 'pincode', width: 10 },
+        { header: 'Phone', key: 'phone', width: 15 },
+        { header: 'Alternate Phone', key: 'altPhone', width: 15 },
+        { header: 'Product', key: 'product', width: 20 },
+        { header: 'Machine', key: 'machine', width: 20 },
+        { header: 'Status', key: 'status', width: 15 },         // Column I
+        { header: 'Created Date', key: 'createdDate', width: 15 }, // Column J
+        { header: 'Days Ago', key: 'daysAgo', width: 12 },      // Column K
+        { header: 'Appointment Date', key: 'appointmentDate', width: 15 },
+        { header: 'Technician', key: 'technician', width: 20 },
+        { header: 'Source', key: 'source', width: 15 },
+        { header: 'Call Priority', key: 'callPriority', width: 15 },
+        { header: 'Is Call Made', key: 'isCallMade', width: 15 },
+        { header: 'Call Status', key: 'callStatus', width: 15 },
+        { header: 'Call Details', key: 'callDetails', width: 30 }
     ];
 
-    const rows = data.map(item => [
-        item.orderId,
-        item.customerId,
-        item.customerName,
-        item.customerAddress,
-        item.customerPin,
-        item.customerPhone,
-        item.alternatePhone,
-        item.productDesc,
-        item.modelName,
-        item.status,
-        item.createdDate,
-        item.appointmentDate,
-        item.technician,
-        item.source,
-        item.callPriority,
-        item.isCallMade,
-        item.callStatus,
-        item.callDetails
-    ]);
+    // Make header row bold
+    worksheet.getRow(1).font = { bold: true };
 
-    const worksheetData = [headers, ...rows];
-
-    const workbook = XLSX.utils.book_new();
-    const worksheet = XLSX.utils.aoa_to_sheet(worksheetData);
-
-    // Auto-fit column widths
-    const colWidths = headers.map((header, i) => {
-        const maxLength = Math.max(
-            header.length,
-            ...rows.map(row => (row[i] != null ? String(row[i]).length : 0))
-        );
-        return { wch: Math.min(maxLength + 2, 50) };
+    // 3. Add Data Rows
+    data.forEach((item, index) => {
+        const rowNum = index + 2; // +2 because Excel rows start at 1, and row 1 is headers
+        
+        worksheet.addRow({
+            order: item.orderId,
+            customer: item.customerName,
+            address: item.customerAddress,
+            pincode: item.customerPin,
+            phone: item.customerPhone,
+            altPhone: item.alternatePhone,
+            product: item.productDesc,
+            machine: item.modelName,
+            status: item.status,
+            createdDate: item.createdDate,
+            // Insert formula into Column K
+            daysAgo: { formula: `DAY(TODAY()-J${rowNum})` },
+            appointmentDate: item.appointmentDate,
+            technician: item.technician,
+            source: item.source,
+            callPriority: item.callPriority,
+            isCallMade: item.isCallMade,
+            callStatus: item.callStatus,
+            callDetails: item.callDetails
+        });
     });
-    worksheet['!cols'] = colWidths;
 
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Service Orders');
+    // 4. Add Conditional Formatting
+    // Apply it to the entire data range (A2 through R[lastRow])
+    const lastRow = data.length + 1;
+    worksheet.addConditionalFormatting({
+        ref: `A2:R${lastRow}`,
+        rules: [
+            {
+                type: 'expression',
+                formulae: ['AND($K2>2, $I2="Assigned")'],
+                style: {
+                    fill: { type: 'pattern', pattern: 'solid', bgColor: { argb: 'FFFFC7CE' } }, // Light Red Background
+                    font: { color: { argb: 'FF9C0006' } } // Dark Red Text
+                }
+            }
+        ]
+    });
 
-    const filename = `${filenamePrefix}_${formatFilenameDate()}.xlsx`;
-    XLSX.writeFile(workbook, filename);
-
-    showStatus('success', `Exported to ${filename}`);
+    // 5. Generate and Download File
+    try {
+        const buffer = await workbook.xlsx.writeBuffer();
+        const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        
+        const filename = `${filenamePrefix}_${formatFilenameDate()}.xlsx`;
+        const url = URL.createObjectURL(blob);
+        
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        showStatus('success', `Exported to ${filename}`);
+    } catch (error) {
+        console.error("Excel generation error:", error);
+        showStatus('error', 'Failed to generate Excel file');
+    }
 }
 
 function formatFilenameDate() {
@@ -486,39 +531,12 @@ function convertExtractedData(tableDataArray) {
 }
 
 // ============================================
-// COPY TO CLIPBOARD
-// ============================================
-// btnCopy.addEventListener('click', copyToClipboard);
-
-// async function copyToClipboard() {
-//   if (extractedData.length === 0) {
-//     showStatus('error', 'No data to copy');
-//     return;
-//   }
-
-//   try {
-//     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-
-//     chrome.tabs.sendMessage(tab.id, { action: 'copyData' }, (response) => {
-//       if (response && response.success) {
-//         showStatus('success', 'Copied to clipboard!');
-//       } else {
-//         showStatus('error', response?.message || 'Copy failed');
-//       }
-//     });
-//   } catch (error) {
-//     showStatus('error', 'Error: ' + error.message);
-//   }
-// }
-
-// ============================================
 // COPY TO CLIPBOARD (Fixed version)
 // ============================================
 btnCopy.addEventListener('click', copyToClipboard);
 btnCopy2.addEventListener('click', copyToClipboard);
 
 async function copyToClipboard() {
-    // Use extractedData if available, otherwise use fetchedData
     const dataToCopy = extractedData.length > 0 ? extractedData : fetchedData;
 
     if (!dataToCopy || dataToCopy.length === 0) {
@@ -526,42 +544,42 @@ async function copyToClipboard() {
         return;
     }
 
-    // Build TSV (Tab-Separated Values) for Excel paste
     const headers = [
-        'Order', 'CustomerId', 'Customer', 'Address', 'Pincode',
+        'Order', 'Customer', 'Address', 'Pincode',
         'Phone', 'Alternate Phone', 'Product', 'Machine', 'Status',
-        'Created Date', 'Appointment Date', 'Technician', 'Source',
+        'Created Date', 'Days Ago', 'Appointment Date', 'Technician', 'Source',
         'Call Priority', 'Is Call Made', 'Call Status', 'Call Details'
     ];
 
-    const rows = dataToCopy.map(item => [
-        item.orderId || '',
-        item.customerId || '',
-        item.customerName || '',
-        item.customerAddress || '',
-        item.customerPin || '',
-        item.customerPhone || '',
-        item.alternatePhone || '',
-        item.productDesc || '',
-        item.modelName || '',
-        item.status || '',
-        item.createdDate || '',
-        item.appointmentDate || '',
-        item.technician || '',
-        item.source || '',
-        item.callPriority || '',
-        item.isCallMade || '',
-        item.callStatus || '',
-        item.callDetails || ''
-    ]);
+    const rows = dataToCopy.map((item, index) => {
+        const rowNum = index + 2; 
+        return [
+            item.orderId || '',
+            item.customerName || '',
+            item.customerAddress || '',
+            item.customerPin || '',
+            item.customerPhone || '',
+            item.alternatePhone || '',
+            item.productDesc || '',
+            item.modelName || '',
+            item.status || '',             // Column I
+            item.createdDate || '',        // Column J
+            `=DAY(TODAY()-J${rowNum})`,    // Column K (Passed as string, Excel evaluates it upon paste)
+            item.appointmentDate || '',
+            item.technician || '',
+            item.source || '',
+            item.callPriority || '',
+            item.isCallMade || '',
+            item.callStatus || '',
+            item.callDetails || ''
+        ];
+    });
 
-    // Create TSV content
     const tsvContent = [
         headers.join('\t'),
         ...rows.map(row => row.join('\t'))
     ].join('\n');
 
-    // Try multiple copy methods
     const success = await copyText(tsvContent);
 
     if (success) {

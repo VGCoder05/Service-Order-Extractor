@@ -16,7 +16,10 @@
   "content_scripts": [
     {
       "matches": ["<all_urls>"],
-      "js": ["xlsx.full.min.js","content-script.js"]
+      "js": ["content-script.js"]
     }
-  ]
+  ],
+  "sandbox": {
+    "pages": ["sandbox.html"]
+  }
 }
