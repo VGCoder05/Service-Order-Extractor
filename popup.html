@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IFB Service Order Extractor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-width: 380px;
+            padding: 20px;
+        }
+
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .logo {
+            font-size: 40px;
+            margin-bottom: 5px;
+        }
+
+        h1 {
+            font-size: 18px;
+            color: #333;
+            margin-bottom: 5px;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 12px;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 15px;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            background: #e0e0e0;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .tab.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .tab:hover:not(.active) {
+            background: #d0d0d0;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .input-group {
+            margin-bottom: 15px;
+        }
+
+        .input-label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+            font-size: 13px;
+        }
+
+        .input-wrapper {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-prefix {
+            position: absolute;
+            left: 12px;
+            color: #888;
+            font-size: 16px;
+        }
+
+        .order-input {
+            width: 100%;
+            padding: 12px 15px 12px 40px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: 1px;
+            transition: all 0.3s ease;
+        }
+
+        .order-input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 10px rgba(102, 126, 234, 0.3);
+        }
+
+        .url-preview {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 15px;
+        }
+
+        .url-preview-label {
+            font-size: 10px;
+            color: #888;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .url-preview-text {
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+            color: #333;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        .url-highlight {
+            background: #fff3cd;
+            padding: 1px 4px;
+            border-radius: 3px;
+            font-weight: bold;
+            color: #856404;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 15px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(17, 153, 142, 0.4);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .status-message {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-top: 15px;
+            display: none;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+            font-weight: 500;
+        }
+
+        .status-success {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .status-loading {
+            background: #cce5ff;
+            color: #004085;
+            border: 1px solid #b8daff;
+        }
+
+        .status-info {
+            background: #e2e3e5;
+            color: #383d41;
+            border: 1px solid #d6d8db;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #004085;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .data-preview {
+            margin-top: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 10px;
+            max-height: 200px;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .data-preview h4 {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 8px;
+        }
+
+        .data-item {
+            background: white;
+            padding: 8px 10px;
+            border-radius: 5px;
+            margin-bottom: 5px;
+            font-size: 11px;
+            border-left: 3px solid #667eea;
+        }
+
+        .data-item strong {
+            color: #333;
+        }
+
+        .record-count {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            padding: 4px 12px;
+            border-radius: 15px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-left: 10px;
+        }
+
+        .divider {
+            height: 1px;
+            background: #e0e0e0;
+            margin: 15px 0;
+        }
+
+        .help-text {
+            font-size: 11px;
+            color: #888;
+            margin-top: 10px;
+            text-align: center;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="logo">🎫</div>
+            <h1>IFB Service Order Extractor</h1>
+            <p class="subtitle">Fetch orders & export to Excel</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" data-tab="fetch">📥 Fetch by ID</button>
+            <button class="tab" data-tab="extract">📊 Extract Page</button>
+        </div>
+
+        <!-- Tab 1: Fetch by Order ID -->
+        <div class="tab-content active" id="tab-fetch">
+            <div class="input-group">
+                <label class="input-label">Enter Ticket Number</label>
+                <div class="input-wrapper">
+                    <span class="input-prefix">📋</span>
+                    <input type="text" class="order-input" id="orderNumber" placeholder="1019049900" maxlength="15" value="1018939972">
+                </div>
+            </div>
+
+            <div class="url-preview">
+                <div class="url-preview-label">Target URL</div>
+                <div class="url-preview-text">
+                    https://ifbwebdpprd.ifbserv.com:44300/.../Headers('<span class="url-highlight"
+                        id="urlNumber">XXXXXXXXXX</span>')/Update1
+                </div>
+            </div>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" id="btnFetch">
+                    <span>🔍</span> Fetch Data
+                </button>
+                <button class="btn btn-success" id="btnFetchExport" disabled>
+                    <span>📥</span> Export Excel
+                </button>
+            </div>
+
+            <!-- Add copy button here too -->
+            <div class="btn-group" style="margin-top: 10px;">
+                <button class="btn btn-secondary" id="btnCopy" disabled>
+                    <span>📋</span> Copy to Clipboard
+                </button>
+            </div>
+            
+        </div>
+
+        <!-- Tab 2: Extract from current page -->
+        <div class="tab-content" id="tab-extract">
+            <p class="help-text" style="margin-bottom: 15px;">
+                Extract table data from the current page's DOM elements
+            </p>
+
+            <div class="btn-group">
+                <button class="btn btn-primary" id="btnExtract">
+                    <span>📊</span> Extract Tables
+                </button>
+                <button class="btn btn-success" id="btnExtractExport" disabled>
+                    <span>📥</span> Export Excel
+                </button>
+            </div>
+
+            <div class="btn-group" style="margin-top: 10px;">
+                <button class="btn btn-secondary" id="btnCopy2" >
+                    <span>📋</span> Copy to Clipboard
+                </button>
+            </div>
+        </div>
+
+        <div class="status-message" id="statusMessage">
+            <span class="status-icon"></span>
+            <span class="status-text"></span>
+        </div>
+
+        <div class="data-preview" id="dataPreview">
+            <h4>📋 Preview <span class="record-count" id="recordCount">0</span></h4>
+            <div id="previewContent"></div>
+        </div>
+
+        <div class="divider"></div>
+        <p class="help-text">💡 Make sure you're logged into the SAP portal</p>
+    </div>
+
+    <script src="xlsx.full.min.js"></script>
+    <script src="popup.js"></script>
+</body>
+
+</html>

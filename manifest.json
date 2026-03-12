@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "IFB Service Order Extractor",
+  "version": "1.0",
+  "description": "Fetch service orders and export to Excel",
+  "permissions": [
+    "activeTab",
+    "clipboardWrite"
+  ],
+  "host_permissions": [
+    "https://ifbwebdpprd.ifbserv.com/*"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["xlsx.full.min.js","content-script.js"]
+    }
+  ]
+}
